@@ -1,0 +1,404 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>School Management System — Single File Demo</title>
+  <meta name="description" content="A simple single-file School Management System demo (HTML/CSS/JS)." />
+  <style>
+    :root{--bg:#f6f8fb;--card:#ffffff;--accent:#2b6cb0;--muted:#6b7280;--danger:#e53e3e;--glass:rgba(43,108,176,0.06)}
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{margin:0;font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,'Helvetica Neue',Arial;line-height:1.4;background:linear-gradient(180deg,#eef2f7 0%, #f6f8fb 100%);color:#0f172a;padding:20px}
+    .wrap{max-width:1100px;margin:0 auto}
+    header{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px}
+    header h1{font-size:1.2rem;margin:0}
+    .controls{display:flex;gap:8px;align-items:center}
+    .btn{background:var(--accent);color:#fff;border:0;padding:8px 12px;border-radius:8px;cursor:pointer;font-weight:600}
+    .btn.ghost{background:transparent;color:var(--accent);border:1px solid var(--glass)}
+    .btn.danger{background:var(--danger)}
+
+    .grid{display:grid;grid-template-columns:360px 1fr;gap:18px}
+    .card{background:var(--card);padding:14px;border-radius:12px;box-shadow:0 6px 18px rgba(11,20,34,0.06)}
+
+    form label{display:block;font-size:0.85rem;color:var(--muted);margin-bottom:6px}
+    form input, form select{width:100%;padding:8px;border-radius:8px;border:1px solid #e6e9ef;background:transparent}
+    .muted{color:var(--muted);font-size:0.9rem}
+
+    .stats{display:flex;gap:10px;margin-bottom:12px}
+    .stat{background:var(--glass);padding:10px;border-radius:10px;display:flex;flex-direction:column;align-items:flex-start}
+    .stat strong{font-size:1.1rem}
+
+    .search-row{display:flex;gap:8px;margin-bottom:12px}
+    .search-row input{flex:1}
+    table{width:100%;border-collapse:collapse}
+    table th,table td{padding:10px;text-align:left;border-bottom:1px solid #f1f5f9}
+    table th{font-size:0.9rem;color:var(--muted)}
+    .actions button{margin-right:6px}
+
+    .empty{padding:30px;text-align:center;color:var(--muted)}
+
+    /* Modal styles */
+    .modal{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(2,6,23,0.45);padding:20px}
+    .modal.show{display:flex}
+    .modal .card{width:100%;max-width:520px}
+
+    footer{margin-top:18px;font-size:0.85rem;color:var(--muted);text-align:center}
+
+    /* Responsive */
+    @media (max-width:840px){.grid{grid-template-columns:1fr;}.controls{flex-wrap:wrap}}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>School Management System <span class="muted">— Demo</span></h1>
+      <div class="controls">
+        <button id="exportBtn" class="btn ghost" title="Export students as JSON">Export JSON</button>
+        <label style="display:inline-flex;align-items:center;gap:6px;border-radius:8px;padding:6px;background:var(--card);border:1px solid var(--glass);cursor:pointer"><input id="importFile" type="file" accept="application/json" style="display:none" />Import JSON</label>
+        <button id="clearBtn" class="btn ghost" title="Clear sample data">Clear All</button>
+      </div>
+    </header>
+
+    <div class="grid">
+      <!-- Left: Add student form -->
+      <aside class="card" aria-labelledby="formTitle">
+        <h2 id="formTitle" style="margin-top:0">Add Student</h2>
+        <form id="studentForm" novalidate>
+          <div style="margin-bottom:10px">
+            <label for="firstName">First name</label>
+            <input id="firstName" name="firstName" required />
+          </div>
+          <div style="margin-bottom:10px">
+            <label for="lastName">Last name</label>
+            <input id="lastName" name="lastName" required />
+          </div>
+          <div style="display:flex;gap:8px;margin-bottom:10px">
+            <div style="flex:1">
+              <label for="className">Class</label>
+              <input id="className" name="className" placeholder="e.g., 6A" required />
+            </div>
+            <div style="width:100px">
+              <label for="age">Age</label>
+              <input id="age" name="age" type="number" min="3" max="120" required />
+            </div>
+          </div>
+          <div style="margin-bottom:10px">
+            <label for="email">Email</label>
+            <input id="email" name="email" type="email" />
+          </div>
+          <div style="margin-bottom:12px">
+            <label for="phone">Phone</label>
+            <input id="phone" name="phone" placeholder="Optional" />
+          </div>
+          <div style="display:flex;gap:8px">
+            <button type="submit" class="btn">Add Student</button>
+            <button type="reset" class="btn ghost">Reset</button>
+          </div>
+        </form>
+
+        <div style="margin-top:14px" class="muted">
+          <div>Tip: Students are stored locally in your browser via <code>localStorage</code>.</div>
+        </div>
+      </aside>
+
+      <!-- Right: Students list and search -->
+      <section>
+        <div class="card" style="margin-bottom:12px">
+          <div class="stats" aria-hidden="false">
+            <div class="stat"><span class="muted">Total students</span><strong id="totalCount">0</strong></div>
+            <div class="stat"><span class="muted">Classes</span><strong id="classCount">0</strong></div>
+          </div>
+          <div class="search-row">
+            <input id="search" placeholder="Search by name, class, or email" />
+            <select id="filterClass"><option value="">All classes</option></select>
+          </div>
+
+          <div id="tableWrap"></div>
+        </div>
+
+        <div class="card muted" style="margin-top:8px;text-align:center">
+          <strong>Quick actions</strong>
+          <p style="margin:8px 0 0">You can import/student list from JSON or export current list.</p>
+        </div>
+      </section>
+    </div>
+
+    <footer>
+      Built as a single-file demo. <span class="muted">Local only — no server required.</span>
+    </footer>
+  </div>
+
+  <!-- Modal for edit -->
+  <div id="editModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="editTitle">
+    <div class="card">
+      <h3 id="editTitle">Edit Student</h3>
+      <form id="editForm" novalidate>
+        <input type="hidden" id="editId" />
+        <div style="margin-bottom:10px">
+          <label for="eFirst">First name</label>
+          <input id="eFirst" required />
+        </div>
+        <div style="margin-bottom:10px">
+          <label for="eLast">Last name</label>
+          <input id="eLast" required />
+        </div>
+        <div style="display:flex;gap:8px;margin-bottom:10px">
+          <div style="flex:1">
+            <label for="eClass">Class</label>
+            <input id="eClass" required />
+          </div>
+          <div style="width:100px">
+            <label for="eAge">Age</label>
+            <input id="eAge" type="number" min="3" max="120" required />
+          </div>
+        </div>
+        <div style="margin-bottom:10px">
+          <label for="eEmail">Email</label>
+          <input id="eEmail" type="email" />
+        </div>
+        <div style="display:flex;gap:8px">
+          <button class="btn" type="submit">Save</button>
+          <button type="button" id="closeModal" class="btn ghost">Cancel</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    // Simple SPA-like behavior all in one file
+    const STORAGE_KEY = 'sms_students_v1';
+
+    // Elements
+    const studentForm = document.getElementById('studentForm');
+    const editForm = document.getElementById('editForm');
+    const tableWrap = document.getElementById('tableWrap');
+    const totalCount = document.getElementById('totalCount');
+    const classCount = document.getElementById('classCount');
+    const filterClass = document.getElementById('filterClass');
+    const searchEl = document.getElementById('search');
+    const exportBtn = document.getElementById('exportBtn');
+    const importFile = document.getElementById('importFile');
+    const clearBtn = document.getElementById('clearBtn');
+    const editModal = document.getElementById('editModal');
+
+    // In-memory list
+    let students = [];
+
+    // Utility: generate a short unique id
+    const makeId = () => 's_' + Math.random().toString(36).slice(2,9);
+
+    // Load/save
+    function loadStudents(){
+      try{
+        const raw = localStorage.getItem(STORAGE_KEY);
+        students = raw ? JSON.parse(raw) : [];
+      }catch(e){
+        console.error('Failed to load students', e);
+        students = [];
+      }
+    }
+    function saveStudents(){
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(students));
+      render();
+    }
+
+    // Render table and stats
+    function render(){
+      const q = (searchEl.value || '').toLowerCase().trim();
+      const selectedClass = filterClass.value;
+
+      const filtered = students.filter(s=>{
+        if(selectedClass && s.className !== selectedClass) return false;
+        if(!q) return true;
+        return [s.firstName, s.lastName, s.className, s.email].join(' ').toLowerCase().includes(q);
+      });
+
+      // Stats
+      totalCount.textContent = students.length;
+      classCount.textContent = [...new Set(students.map(s=>s.className))].length || 0;
+
+      // Update class filter
+      const classes = Array.from(new Set(students.map(s=>s.className))).sort();
+      filterClass.innerHTML = '<option value="">All classes</option>' + classes.map(c=>`<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
+
+      if(filtered.length === 0){
+        tableWrap.innerHTML = '<div class="empty">No students found. Add some using the form on the left.</div>';
+        return;
+      }
+
+      tableWrap.innerHTML = `
+      <div style="overflow:auto">
+        <table aria-live="polite">
+          <thead>
+            <tr><th>Name</th><th>Class</th><th>Age</th><th>Email</th><th>Phone</th><th>Actions</th></tr>
+          </thead>
+          <tbody>
+            ${filtered.map(s=>`<tr data-id="${s.id}"><td>${escapeHtml(s.firstName)} ${escapeHtml(s.lastName)}</td><td>${escapeHtml(s.className)}</td><td>${s.age||''}</td><td>${escapeHtml(s.email||'')}</td><td>${escapeHtml(s.phone||'')}</td><td class="actions"><button class="btn" data-action="edit">Edit</button><button class="btn ghost" data-action="delete">Delete</button></td></tr>`).join('')}
+          </tbody>
+        </table>
+      </div>`;
+
+      // Attach event listeners for edit/delete
+      tableWrap.querySelectorAll('[data-action]').forEach(btn=>{
+        btn.addEventListener('click', e=>{
+          const tr = e.target.closest('tr');
+          const id = tr.getAttribute('data-id');
+          const action = e.target.getAttribute('data-action');
+          if(action === 'edit') openEdit(id);
+          if(action === 'delete') removeStudent(id);
+        });
+      });
+    }
+
+    // Form submit: add student
+    studentForm.addEventListener('submit', e=>{
+      e.preventDefault();
+      const data = new FormData(studentForm);
+      const student = {
+        id: makeId(),
+        firstName: (data.get('firstName')||'').trim(),
+        lastName: (data.get('lastName')||'').trim(),
+        className: (data.get('className')||'').trim(),
+        age: data.get('age') ? Number(data.get('age')) : null,
+        email: (data.get('email')||'').trim(),
+        phone: (data.get('phone')||'').trim()
+      };
+
+      // Basic validation
+      if(!student.firstName || !student.lastName || !student.className){
+        alert('Please fill first name, last name and class.');
+        return;
+      }
+      students.push(student);
+      saveStudents();
+      studentForm.reset();
+    });
+
+    // Remove
+    function removeStudent(id){
+      if(!confirm('Delete this student?')) return;
+      students = students.filter(s=>s.id !== id);
+      saveStudents();
+    }
+
+    // Open edit modal
+    function openEdit(id){
+      const s = students.find(x=>x.id===id);
+      if(!s) return;
+      document.getElementById('editId').value = s.id;
+      document.getElementById('eFirst').value = s.firstName;
+      document.getElementById('eLast').value = s.lastName;
+      document.getElementById('eClass').value = s.className;
+      document.getElementById('eAge').value = s.age || '';
+      document.getElementById('eEmail').value = s.email || '';
+      editModal.classList.add('show');
+      document.getElementById('eFirst').focus();
+    }
+
+    // Close modal
+    document.getElementById('closeModal').addEventListener('click', ()=>{
+      editModal.classList.remove('show');
+    });
+
+    // Edit submit
+    editForm.addEventListener('submit', e=>{
+      e.preventDefault();
+      const id = document.getElementById('editId').value;
+      const idx = students.findIndex(s=>s.id===id);
+      if(idx === -1) return;
+      students[idx].firstName = document.getElementById('eFirst').value.trim();
+      students[idx].lastName = document.getElementById('eLast').value.trim();
+      students[idx].className = document.getElementById('eClass').value.trim();
+      students[idx].age = document.getElementById('eAge').value ? Number(document.getElementById('eAge').value) : null;
+      students[idx].email = document.getElementById('eEmail').value.trim();
+      saveStudents();
+      editModal.classList.remove('show');
+    });
+
+    // Export JSON
+    exportBtn.addEventListener('click', ()=>{
+      const data = JSON.stringify(students, null, 2);
+      const blob = new Blob([data], {type:'application/json'});
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'students.json';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    });
+
+    // Import JSON
+    importFile.addEventListener('change', async e=>{
+      const f = e.target.files[0];
+      if(!f) return;
+      try{
+        const text = await f.text();
+        const arr = JSON.parse(text);
+        if(!Array.isArray(arr)) throw new Error('Expected an array');
+        // Basic shape validation and assign ids if missing
+        const safe = arr.map(it=>({
+          id: it.id || makeId(),
+          firstName: it.firstName || '',
+          lastName: it.lastName || '',
+          className: it.className || '',
+          age: it.age || null,
+          email: it.email || '',
+          phone: it.phone || ''
+        }));
+        students = students.concat(safe);
+        saveStudents();
+        importFile.value = '';
+        alert('Imported ' + safe.length + ' students');
+      }catch(err){
+        alert('Failed to import: ' + err.message);
+      }
+    });
+
+    // Clear all
+    clearBtn.addEventListener('click', ()=>{
+      if(!confirm('Clear all students from local storage?')) return;
+      students = [];
+      saveStudents();
+    });
+
+    // Search/filter
+    searchEl.addEventListener('input', render);
+    filterClass.addEventListener('change', render);
+
+    // Small helper to escape HTML
+    function escapeHtml(str){
+      if(!str) return '';
+      return String(str).replace(/[&<>"']/g, c=>({
+        '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+      }[c]));
+    }
+
+    // Seed with sample data if empty
+    function seedIfEmpty(){
+      if(students.length) return;
+      students = [
+        {id:makeId(),firstName:'Aisha',lastName:'Kamara',className:'6A',age:11,email:'aisha.k@example.com',phone:'555-0123'},
+        {id:makeId(),firstName:'Daniel',lastName:'Okoro',className:'7B',age:12,email:'daniel.o@example.com',phone:'555-0456'},
+        {id:makeId(),firstName:'Maria',lastName:'Gonzalez',className:'6A',age:11,email:'maria.g@example.com',phone:'555-0789'}
+      ];
+      saveStudents();
+    }
+
+    // Initialize
+    (function init(){
+      loadStudents();
+      seedIfEmpty();
+      render();
+
+      // Close modal on Escape
+      document.addEventListener('keydown', (e)=>{if(e.key === 'Escape') editModal.classList.remove('show')});
+    })();
+
+    // Expose some helpers for debugging on window (optional)
+    window.sms = {get students(){return students}, save:saveStudents};
+  </script>
+</body>
+</html>
